@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../protoride.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CT82.A12.Laboratory · the secret laboratory, a ride through it (WebGL)</title>
+<style>
+  :root { --bar: #1b1a19; --line: #34322f; --ink: #e8e4da; --dim: #9a968c; --amber: #e0a84a; --red: #e0483c; --violet: #a98cff; }
+  html, body { margin: 0; height: 100%; background: #070707; overflow: hidden; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  body { display: flex; flex-direction: row; }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: absolute; left: 10px; top: 30px; font: 11px/1.45 ui-monospace, Consolas, monospace; color: rgba(232,228,218,0.7); pointer-events: none; white-space: pre; display: none; }
+  body.info #hud { display: block; }
+  #fpsOn { position: absolute; left: 10px; bottom: 22px; font: 600 15px/1 monospace; color: #fff; background: rgba(0,0,0,0.55); padding: 4px 7px; border-radius: 3px; pointer-events: none; z-index: 5; }   /* item 34: achieved fps on the picture */
+  #copy { position: absolute; left: 10px; bottom: 6px; font-size: 10.5px; color: rgba(232,228,218,0.5); pointer-events: none; }
+  #notice { position: absolute; left: 10px; top: 6px; font-size: 10.5px; color: rgba(232,228,218,0.55); }
+  #notice a { color: rgba(224,168,74,0.8); }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: 80%; padding: 7px 14px; border-radius: 6px; background: rgba(25,25,28,0.92);
+    border: 1px solid #444; display: none; z-index: 7; }
+  #soundGate { display: none; position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 8px; border: 1px solid rgba(240,217,160,0.5); background: rgba(25,25,28,0.92); color: #f0d9a0; font-size: 17px; cursor: pointer; z-index: 20; }
+  #soundGate.on { display: block; }
+  #toast.on { display: block; } #toast a { color: var(--amber); }
+  #recDot { position: absolute; right: 14px; top: 12px; padding: 4px 10px; border-radius: 20px; background: rgba(35,34,43,.8); font-weight: 600; display: none; }
+  body.recording #recDot { display: block; }
+  #recDot i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 6px; animation: blink 1s steps(2) infinite; vertical-align: -1px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #barBtn { position: absolute; right: 10px; bottom: 10px; z-index: 6; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(30,30,32,0.75); color: #eee; font-size: 18px; cursor: pointer; }
+  #bar { flex: 0 0 250px; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; background: var(--bar); border-left: 1px solid var(--line); overflow-y: auto; }
+  body.nobar #bar { display: none; }
+  #bar h2 { font-size: 14px; margin: 0; } #bar .ver { font-weight: 400; color: var(--dim); font-size: 11px; display: block; }
+  #bar .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  #bar button { background: #34333a; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 6px 4px; cursor: pointer; font-size: 12px; }
+  #bar button:hover { background: #45444c; }
+  #bar button.big { font-size: 13px; font-weight: 600; padding: 8px 4px; }
+  #bar button.on { background: #4a3f22; border-color: var(--amber); color: #fff; }
+  #b_over.on { background: #4a2a5a; border-color: var(--violet); }
+  #b_record.on { background: #6a2a30; border-color: var(--red); }
+  #b_record::before { content: "● "; color: var(--red); }
+  #bar label { display: block; } #bar select { float: right; background: #2a2a2e; color: #eee; border: 1px solid #555; max-width: 120px; }
+  #bar .sl input { width: 100%; margin: 2px 0 0; } #bar output { float: right; color: #d8c9a8; }
+  #bar .sec { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  #bar .t { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  #midiSt, #recSt, #fpsSt { font-size: 11.5px; color: #d8c9a8; }
+  #bar a { color: var(--amber); }
+  #help { position: absolute; left: 12px; top: 26px; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto; padding: 12px 18px; z-index: 6;
+    background: rgba(20,20,22,0.95); border: 1px solid #444; border-radius: 8px; display: none; }
+  body.info #help { display: block; }
+  #help h3 { margin: 4px 0 6px; } #help h4 { margin: 12px 0 4px; color: var(--amber); }
+  #help p, #help li { color: #d6d2c8; } #help kbd { font: 11px ui-monospace, Consolas, monospace; background: #45424f; border-radius: 4px; padding: 1px 5px; }
+  #help .x { float: right; background: #34343a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="notice">Open questions remain (A12 sound not yet heard in real time; ladder and bolt sounds, levels through the walls and slat colour to confirm; earlier items carried over, “overload by default”, lights or lightning, what costs the frame time) — <a href="ISSUES.html" target="_blank">see Issues</a></div>
+  <div id="hud"></div>
+  <div id="fpsOn">… fps</div>
+  <div id="copy">© 2026 Michael Wahrman. All rights reserved.</div>
+  <div id="toast"></div>
+  <div id="soundGate">🔊 This has sound: click anywhere in this window (or press a key) to turn it on</div>
+  <div id="recDot"><i></i><span id="recTime">0:00</span></div>
+  <button id="barBtn" title="Show / hide the controls (H)">☰</button>
+  <div id="help">
+    <button class="x" data-a="info">✕</button>
+    <h3>The secret laboratory</h3>
+    <p>An outcast's laboratory in an old brick warehouse, in the style of early-1930s horror films (an original set, not a copy of any film's).
+    You ride a track: round the corner of an old corridor, through a door into the hall, past a giant Tesla coil (switched off) and two huge Jacob's ladders
+    (bolts jump from one to the other), out the far door into another corridor that turns and fades.
+    The picture is monochrome film.</p>
+    <h4>Running it</h4>
+    <p>The <b>Show</b> runs by itself (about 40 s, round and round): MAIN and the LADDER come on (the Tesla coil stays off), then OVERLOAD, which is on by default; near the end it all shuts down.
+    Press any switch (in the column on the right) to take over; <b>Show</b> starts it again from the beginning.
+    <b>Pause</b> freezes everything. The show starts again each time the ride comes through the door.</p>
+    <h4>The ride</h4>
+    <p><b>Ride</b> stops or starts the car (G); <b>Ride speed</b> sets its pace. On the ride, drag to look around (it drifts back), wheel to zoom.
+    The other cameras look at the hall from fixed places (the ride carries on unseen); double-click goes back to the ride.</p>
+    <h4>Looking around</h4>
+    <p>The wall panel is gone; the switches and the knobs are in the column on the right.
+    Drag to look around; right-drag or Shift-drag to move; wheel or pinch to zoom; double-click for the wide view.</p>
+    <h4>Keys</h4>
+    <p><kbd>M</kbd> main · <kbd>J</kbd> ladder · <kbd>C</kbd> coil · <kbd>O</kbd> overload · <kbd>A</kbd> show on/off · <kbd>G</kbd> ride go/stop · <kbd>P</kbd> pause ·
+    <kbd>[</kbd><kbd>]</kbd> voltage · <kbd>1</kbd>–<kbd>5</kbd> views (1 = ride) · <kbd>R</kbd> reset · <kbd>V</kbd> record video · <kbd>H</kbd> controls · <kbd>I</kbd> this info · <kbd>F</kbd> full screen</p>
+    <h4>MIDI</h4>
+    <p id="midiHelp"></p>
+    <h4>Recording</h4>
+    <p>● Record makes an MP4 of the picture at its full size on screen (up to 3840×2160), without sound, at a steady 24 (or 30, 60) frames a second;
+    press again to stop, and it downloads. Chrome or Edge.</p>
+  </div>
+</div>
+<div id="bar">
+  <h2>The secret laboratory — the ride <span class="ver">CT82.A12.Laboratory · WebGL</span></h2>
+  <div class="grid">
+    <button class="big" data-a="restart" title="Back to how it started (R)">Reset</button>
+    <button class="big" id="b_record" data-a="record" title="Record a video (V)">Record</button>
+    <button data-a="info" title="Info and help (I)">Info</button>
+    <button id="b_auto" data-a="auto" title="The automatic show, from the beginning (A)">Show: on</button>
+  </div>
+  <div class="sec"><span class="t">Apparatus</span>
+    <div class="grid">
+      <button id="b_main" data-a="main" title="Main power (M)">Main</button><button id="b_ladder" data-a="ladder" title="Jacob's ladder (J)">Ladder</button>
+      <button id="b_coil" data-a="coil" title="Tesla coil (C)">Coil</button><button id="b_over" data-a="over" title="Overload (O)">Overload</button>
+      <button id="b_halt" data-a="halt" title="Freeze everything (P)">Pause</button>
+      <button id="b_ride" data-a="ride" title="Stop or start the ride (G)">Ride: going</button>
+      <button id="b_smoke" data-a="smoke" title="Smoke: the light shafts from the windows">Smoke: on</button>
+      <button id="b_shadows" data-a="shadows" title="Shadows from the sun">Shadows: on</button>
+    </div>
+  </div>
+  <div class="sec"><span class="t">Sound</span>
+    <button id="b_sound" data-a="sound" title="Sound on or off">Sound: on</button>
+    <label class="sl">Volume <output id="volO"></output><input type="range" id="vol" min="0" max="1.5" step="0.01"></label>
+  </div>
+  <div class="sec"><span class="t">Settings</span>
+    <div id="sliders"></div>
+    <label>Film tone <select id="tone"></select></label>
+  </div>
+  <div class="sec"><span class="t">View</span>
+    <label>Camera <select id="view"></select></label>
+  </div>
+  <div class="sec"><span class="t">Video</span>
+    <label>Frame rate <select id="fps"><option value="24">24 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+    <div id="fpsSt">Achieved: … fps</div>
+    <div id="recSt"></div>
+    <button data-a="picture" title="Save a still picture">Save picture</button>
+  </div>
+  <div class="sec"><span class="t">MIDI</span>
+    <button data-a="midi">Connect MIDI</button><div id="midiSt"></div>
+  </div>
+  <div class="sec"><a href="CT82.A12.Laboratory.html" target="_blank">About</a> · <a href="ISSUES.html" target="_blank">Issues</a> · <a href="LICENSES.html" target="_blank">Licences</a></div>
+</div>
+<script src="lib/three.r186.min.js"></script>
+<script src="lib/mp4-muxer.5.2.1.js"></script>
+<script src="lib/ct45.profiles.js"></script>
+<script src="lib/ct45midi.js"></script>
+<script src="CT82.A12.Laboratory_rec.js"></script>
+<script src="sounds/hum.js"></script>
+<script src="sounds/laser.js"></script>
+<script src="CT82.A12.Laboratory_sound.js"></script>
+<script src="CT82.A12.Laboratory_lab.js"></script>
+<script src="CT82.A12.Laboratory_gl.js"></script>
+<script src="CT82.A12.Laboratory_main.js"></script>
+</body>
+</html>

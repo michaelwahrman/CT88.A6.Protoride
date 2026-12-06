@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../protoride.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CT65.B4 Locusts</title>
+<style>
+  :root {
+    --bar: #23222b; --bar2: #2d2c37; --ink: #f1eef6; --dim: #a9a4b8; --line: #3d3b49;
+    --rose: #f7b5c9; --peach: #ffd2a8; --butter: #f9eaa0; --mint: #b6ecd0; --sky: #b4d6f7; --lilac: #d5c2f5; --red: #ff6f7d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #1b1a21; color: var(--ink); font: 13px/1.3 "Segoe UI", "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: row; }   /* (CT65: the picture, and the controls on the right) */
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; background: #000; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; cursor: grab; touch-action: none; }
+  #c.drag { cursor: grabbing; }
+
+  /* HUD, help, toasts: page elements over the picture -- never in the movie */
+  #hud { position: absolute; left: 12px; top: 10px; padding: 8px 11px; border-radius: 10px; background: rgba(35, 34, 43, .62); backdrop-filter: blur(4px);
+         font: 12px/1.45 ui-monospace, Consolas, Menlo, monospace; white-space: pre; pointer-events: none; color: #f4f1f8; }
+  #hud b { color: var(--butter); font-weight: 600; }
+  #hint { position: absolute; right: 12px; top: 10px; font-size: 12px; color: rgba(240, 232, 220, .75); text-align: right; pointer-events: none; line-height: 1.5; }
+  body.nohud #hud, body.nohud #hint { display: none; }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: min(760px, 92%); padding: 9px 14px; border-radius: 10px;
+           background: rgba(35, 34, 43, .9); color: var(--ink); font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+  #toast.on { opacity: 1; }
+  #toast a { color: var(--butter); pointer-events: auto; }
+  #recDot { position: absolute; right: 14px; bottom: 12px; padding: 5px 10px; border-radius: 20px; background: rgba(35, 34, 43, .78); color: #fff; font-weight: 600; display: none; }
+  body.recording #recDot { display: block; }
+  #recDot i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 6px; animation: blink 1s steps(2) infinite; vertical-align: -1px; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* the button bar, lower part of the screen (outside the picture) */
+  #bar { flex: 0 0 236px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; justify-content: flex-start; padding: 16px 10px 10px; background: var(--bar); border-left: 1px solid var(--line); overflow-y: auto; }
+  #bar .grp { flex-wrap: wrap; justify-content: center; padding-top: 9px; }
+  @media (max-width: 700px) { #bar { flex-basis: 180px; } }
+  .grp { display: flex; gap: 4px; align-items: stretch; padding: 4px 6px 5px; border-radius: 11px; background: var(--bar2); position: relative; }
+  .grp > .gl { position: absolute; top: -7px; left: 10px; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); background: var(--bar); padding: 0 5px; border-radius: 4px; }
+  button { font: inherit; color: var(--ink); background: #3a3846; border: 1px solid #4a4858; border-radius: 8px; padding: 6px 9px 5px; cursor: pointer; min-width: 40px;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; user-select: none; -webkit-user-select: none; transition: background .12s, border-color .12s, transform .05s; }
+  button:hover { background: #46434f; }
+  button:active, button.hit { transform: translateY(1px); background: #504c5c; }
+  button .t { font-weight: 600; white-space: nowrap; }
+  button .m { font-size: 9.5px; color: var(--dim); white-space: nowrap; min-height: 11px; }
+  button.tog::before { content: ""; width: 26px; height: 4px; border-radius: 3px; background: #55525f; margin-bottom: 2px; }
+  button.tog.on::before { background: var(--c, var(--mint)); box-shadow: 0 0 8px var(--c, var(--mint)); }
+  button.tog.on { border-color: var(--c, var(--mint)); }
+  button.learn { outline: 2px dashed var(--butter); outline-offset: 2px; }
+  .val { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 50px; padding: 0 2px; }
+  .val .v { font: 600 15px/1.1 ui-monospace, Consolas, Menlo, monospace; color: var(--butter); }
+  .val .u { font-size: 9.5px; color: var(--dim); }
+  button.small { min-width: 28px; padding: 4px 5px; }
+  button.small .t { font-size: 15px; line-height: 1; }
+  #b_record.on { --c: var(--red); background: #5a2f39; }
+  #b_record .t::before { content: "● "; color: var(--red); }
+
+  /* panels */
+  .panel { position: absolute; left: 12px; top: 12px; width: min(580px, 46%); max-height: calc(100% - 24px); overflow: auto; padding: 16px 20px;
+           border-radius: 14px; background: rgba(35, 34, 43, .96); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.35); display: none; z-index: 5; }
+  .panel.on { display: block; }
+  .panel h2 { margin: 0 0 8px; font-size: 17px; color: var(--rose); }
+  .panel h3 { margin: 14px 0 4px; font-size: 13px; color: var(--butter); }
+  .panel p, .panel li { color: #dcd7e6; line-height: 1.5; }
+  .panel table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .panel td, .panel th { border-bottom: 1px solid #3d3b49; padding: 3px 6px; text-align: left; }
+  .panel th { color: var(--dim); font-weight: 600; }
+  .panel kbd { font: 11px ui-monospace, Consolas, monospace; background: #45424f; border-radius: 4px; padding: 1px 5px; }
+  .panel .x { position: absolute; right: 12px; top: 10px; min-width: 0; padding: 2px 9px; }
+  .panel .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .panel .row button { flex-direction: row; }
+  .learned { color: var(--butter); }
+  select { font: inherit; color: var(--ink); background: #3a3846; border: 1px solid #4a4858; border-radius: 6px; padding: 3px 5px; }
+  body.nobar #bar { display: none; }
+  #copy { margin-top: auto; padding-top: 10px; text-align: center; font-size: 10px; line-height: 1.4; color: #8a8a90; }     /* CT65.A4: the copyright notice, at the bottom of the controls */
+  /* the one control always on the picture (Harness 6: info and buttons start hidden, so phones see the whole picture) */
+  #b_panels { position: absolute; right: 10px; bottom: 10px; z-index: 6; min-width: 0; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+              background: rgba(35, 34, 43, .45); border-color: rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .8); font-size: 18px; }
+  body.recording #b_panels { bottom: 48px; }
+  /* the ride gauge (A3): how far round the ride you are, always on the picture (F hides it) */
+  #gauge { position: absolute; left: 12px; bottom: 12px; width: min(260px, calc(100% - 80px)); padding: 7px 11px 9px; border-radius: 10px; background: rgba(20, 18, 26, .55);
+           backdrop-filter: blur(3px); pointer-events: none; color: #f4f1f8; z-index: 4; }
+  #gauge .top { display: flex; align-items: baseline; gap: 8px; }
+  #gauge #g_pct { font: 600 22px/1 ui-monospace, Consolas, Menlo, monospace; color: var(--butter); min-width: 52px; }
+  #gauge #g_ft { font: 12px ui-monospace, Consolas, Menlo, monospace; color: #e6e1ee; }
+  #gauge #g_where { display: none; }   /* (B5: no labels on the rooms) */
+  #gauge .track { height: 4px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+  #gauge #g_fill { height: 100%; width: 0; background: var(--peach); }
+  body.nogauge #gauge { display: none; }
+  #ver { position: absolute; right: 62px; bottom: 20px; font: 600 12px/1.2 ui-monospace, Consolas, Menlo, monospace; letter-spacing: .03em; color: rgba(225, 216, 204, .72); pointer-events: none; text-shadow: 0 1px 2px #000; }   /* CT65.A4: the version on the display */
+  /* A5: the slider that moves the cars along the track */
+  #gauge #g_seek { display: block; width: 100%; margin: 6px 0 0; pointer-events: auto; accent-color: var(--peach); cursor: pointer; height: 16px; }
+  /* CT65.A5: the start picture: click to begin (and to let the sound play) */
+  #splash { position: absolute; inset: 0; z-index: 8; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; cursor: progress; transition: opacity .7s; }
+  #splash.ready { cursor: pointer; }
+  #splash.gone { opacity: 0; pointer-events: none; }
+  #splash img { max-width: min(86%, 82vh); max-height: 82%; object-fit: contain; box-shadow: 0 0 60px rgba(0, 0, 0, .9); }
+  #splashCap { font: 600 15px/1.2 "Segoe UI", "Helvetica Neue", Arial, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(225, 205, 160, .55); }
+  #splash.ready #splashCap { color: rgba(240, 222, 180, .9); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .45; } }
+  .timer { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; padding: 0 6px; }
+  .timer .v { font: 600 22px/1.05 ui-monospace, Consolas, Menlo, monospace; color: var(--butter); letter-spacing: .02em; }
+  .timer .u { font-size: 9.5px; color: var(--dim); }
+</style>
+</head>
+<body class="nohud">
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud"></div>
+  <div id="fpsOn" style="position:fixed;left:12px;bottom:86px;font:600 15px/1 monospace;color:#fff;background:rgba(0,0,0,0.55);padding:4px 7px;border-radius:3px;pointer-events:none;z-index:60">… fps</div>
+  <div id="ver">CT65.B4.Locusts</div>
+  <div id="hint">drag = look round · wheel = zoom · double-click = look ahead<br>
+    right-click a button = assign a MIDI control · <b>?</b> help · <b>H</b> controls · <b>I</b> info on / off · ☰ both</div>
+  <div id="toast"></div>
+  <div id="splash" role="button" aria-label="Click to begin"><img src="images/splash.webp" alt="The Locusts"><div id="splashCap">Building the room of locusts…</div></div>
+  <div id="loading" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd2a8;font-size:18px">Building the room of locusts…</div>
+  <div id="gauge"><div class="top"><span id="g_pct">0%</span><span id="g_ft">0 ft</span></div><div id="g_where">boarding</div><div class="track"><div id="g_fill"></div></div><input id="g_seek" type="range" min="0" max="1000" value="0" title="Drag to move your car along the track" aria-label="Move along the ride"></div>
+  <div id="recDot"><i></i><span id="recTime">0:00</span></div>
+  <button id="b_panels" title="show / hide the buttons and the info (I)" aria-label="show or hide the controls">☰</button>
+
+  <div class="panel" id="helpPanel">
+    <button class="x" data-close>✕</button>
+    <h2>CT65.B4 · Locusts</h2>
+    <p>The room of locusts from CT61.B6 Dark Ride at night, and the track either side of it. You glide along the track (there is no mine car any more). You start in the
+      timber-framed doorway of the <b>room of locusts</b>, and the picture fades up from black as you move in: a vast dark cavern grown over with plants, all dead in a drought, locusts resting on the ground,
+      warm lanterns on posts along the track, one cold shaft of moonlight down from a hole high in the roof, and a mass of locusts, as in the Dark Ride, streaming past you.
+      The track runs out west, round a hairpin and back east out of a second portal, into a dark hallway, where the picture fades to black and you stop.
+      <b>Restart</b> (<kbd>Backspace</kbd>) to ride again. (The Sun controls set the moonlight.)</p>
+    <p><b>MIDI plays the swarm</b> (as in CT65.B1): every key or pad you strike, on any MIDI device, sends a <b>surge</b> of locusts past you, as strong as you strike it; the swarm thickens and speeds up, then settles over a few seconds. The knobs set the ride's speed, how thick the swarm is, how fast it flies, the light and where you look. <kbd>W</kbd> (or the Surge button) does a surge without MIDI.</p>
+    <p>The ride begins at once (no start picture; <code>?splash=1</code> brings it back). The sound plays from your first click or key: a browser lets a page play sound only after one.</p>
+    <p>Drag the picture to look round at any time (wheel = zoom, double-click = look ahead). The <b>ride gauge</b> at the bottom left shows how far along
+      you are (<kbd>F</kbd> hides it); drag its slider to go anywhere along the track.</p>
+    <p>The controls are on the right: <kbd>H</kbd> hides and shows them. The round <b>☰</b> button shows or hides the controls and the info together.</p>
+    <h3>Buttons and keys</h3>
+    <table>
+      <tr><th>Button</th><th>Key</th><th>What it does</th></tr>
+      <tr><td>Restart</td><td><kbd>Backspace</kbd></td><td>back to the doorway of the locust room; it fades up again and the car rolls in</td></tr>
+      <tr><td>Forward ▶ / Pause ❚❚</td><td><kbd>Enter</kbd> / <kbd>P</kbd> (<kbd>Space</kbd> toggles)</td><td>run / freeze the ride and the timer (you can still look round)</td></tr>
+      <tr><td>● Record</td><td><kbd>R</kbd></td><td>movie of the picture with sound, the picture's shape at most 1920×1080; press again to stop — the MP4 downloads</td></tr>
+      <tr><td>Surge</td><td><kbd>W</kbd></td><td>a surge of locusts past you: the swarm thickens and speeds up, then settles over a few seconds (any MIDI key or pad, as strong as you strike it)</td></tr>
+      <tr><td>Swarm − / +</td><td><kbd>J</kbd> <kbd>K</kbd></td><td>how thick the swarm is round you (knob 2, the fader)</td></tr>
+      <tr><td>Locusts</td><td>buttons</td><td>how many fly round you (up to twice the start), the far cloud, their size, how fast they fly, and their shadows; all live; right-click a button to give it a MIDI control</td></tr>
+      <tr><td>Locust look</td><td>buttons</td><td>motion blur (off at start: each locust drawn once), how bright they are, how much the wings show, the dust in the air, and the detailed locusts close to you</td></tr>
+      <tr><td>Res − / +</td><td>buttons</td><td>the picture's resolution, 540p to full; the frame rate is shown under it. <b>Auto</b> (on at start) lowers it, down to 540p, when the frame rate drops under about 26 fps and raises it again, up to 1080p, when there is room; never while recording</td></tr>
+      <tr><td>Stop</td><td><kbd>X</kbd></td><td>the car stops where it is (press again: it goes on)</td></tr>
+      <tr><td>Go</td><td><kbd>N</kbd></td><td>set off now, without waiting</td></tr>
+      <tr><td>Stops</td><td><kbd>S</kbd></td><td>the car stops for a few seconds in the room of locusts (off at start)</td></tr>
+      <tr><td>Speed − / +</td><td><kbd>-</kbd> <kbd>=</kbd></td><td>the speed of the whole ride (knob 1)</td></tr>
+      <tr><td>View</td><td><kbd>V</kbd></td><td>from your seat / from behind your car</td></tr>
+      <tr><td>Ahead ◀ ▶ ▲ ▼</td><td><kbd>0</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>look ahead / left / right / up / down (or drag the picture)</td></tr>
+      <tr><td>Turn look</td><td><kbd>T</kbd></td><td>you look into the turns, and toward the scenes, by yourself (on at start)</td></tr>
+      <tr><td>Sun − / +</td><td><kbd>1</kbd> <kbd>2</kbd></td><td>the shaft of moonlight in the room of locusts (knob 4)</td></tr>
+      <tr><td>Shafts − / +</td><td><kbd>3</kbd> <kbd>4</kbd></td><td>how much the shafts of light show in the air (knob 5)</td></tr>
+      <tr><td>Dust</td><td><kbd>U</kbd></td><td>dust hanging in the air everywhere and drifting in the shaft of moonlight (how much: Locust look)</td></tr>
+      <tr><td>House − / +</td><td><kbd>5</kbd> <kbd>6</kbd></td><td>the work lights: 0 = pitch dark in the tunnels; always off in the room of locusts</td></tr>
+      <tr><td>Sound</td><td><kbd>M</kbd></td><td>wheels, rail joints, the old car creaking, water dripping, the locusts (on at start: it plays from your first click or key; <code>?sound=0</code> starts silent)</td></tr>
+      <tr><td>Info</td><td><kbd>I</kbd></td><td>show / hide the text in the corners of the picture</td></tr>
+      <tr><td>—</td><td><kbd>H</kbd> or <kbd>D</kbd></td><td>show / hide the controls on the right</td></tr>
+      <tr><td>—</td><td><kbd>F</kbd></td><td>show / hide the ride gauge (% and feet along the ride)</td></tr>
+      <tr><td>☰</td><td>—</td><td>show / hide the buttons and the info together</td></tr>
+    </table>
+    <h3>MIDI</h3>
+    <p>Any key or pad, on any device: a surge (a note nothing else claims). X-TOUCH MINI: knob 1 = speed, 2 = how thick the swarm is, 3 = how fast they fly,
+      4 = sun, 5 = shafts, 6 = look left / right, 7 = look up / down, 8 = zoom; fader = how thick the swarm is. Top row = Restart, Forward, Pause, Record,
+      Surge, Stop, Shadows, Ahead; bottom row = Surge, Surge, Surge, Surge, Close-ups, Dust, Sound, Info. Launchpad Mini: rows 1–2 = the same 16 buttons;
+      rows 3–8 = ladders (column = step): speed, how thick the swarm is, sun, shafts, look direction, how fast they fly. nanoKEY2: every key is a surge;
+      pitch bend = look left / right, mod wheel = how thick the swarm is. Right-click any on-screen button, then press a MIDI control, to assign it.</p>
+    <p>URL options: <code>?speed=1.5</code> (the default; 1 = CT61.B6's pace), <code>?thick=0</code> (how thick the swarm is, −0.4 to 0.8), <code>?veg=1</code> (how many plants, 0 to 2), <code>?dusty=1</code> (dust on at start), <code>?flight=0.5</code> (how fast the locusts fly, 1 = the Dark Ride's), <code>?ground=9000</code> (locusts on the ground), <code>?shadows=0</code> (the locusts' shadows off at start), <code>?exposure=1.3</code>, <code>?lights=6</code> (shadowed lights in the pool), <code>?shadow=2048</code>, <code>?fps=30</code>, <code>?w=1920&amp;h=1080</code>, <code>?t=20</code> (start 20 s in), <code>?gauge=0</code>, <code>?locusts=24000</code> (winged locusts round you), <code>?locustcloud=1200000</code> (the far cloud of them; fewer if the locust chamber runs slowly), <code>?locustsize=1</code> (times life size), <code>?locustblur=3</code> (motion blur: how many moments of the shutter each locust is drawn at; 1 = none, faster), <code>?sunshadow=4096</code> (the shadow map of the shaft of daylight in the locust chamber), <code>?sound=0</code>, <code>?recw=1920&amp;rech=1080</code> (cap the movie size; it is the picture's own size otherwise), <code>?midi=0</code>.</p>
+  </div>
+
+  <div class="panel" id="midiPanel">
+    <button class="x" data-close>✕</button>
+    <h2>MIDI</h2>
+    <p id="midiStatus">—</p>
+    <div id="midiDevices"></div>
+    <p>Right-click any button on the right, then press the MIDI control you want for it (Esc cancels). Learned controls are kept in this browser
+      and shown in <span class="learned">yellow</span>; the defaults come from <code>CT65.B4.Locusts_midimap.js</code>.</p>
+    <div class="row">
+      <button id="midiConnect"><span class="t">Connect MIDI devices</span></button>
+      <button id="midiForget"><span class="t">Forget learned MIDI</span></button>
+      <label style="align-self:center">Movie frame rate <select id="fpsSel"><option value="60">60 fps</option><option value="30">30 fps</option></select></label>
+    </div>
+  </div>
+</div>
+
+<div id="bar">
+  <div class="grp"><span class="gl">Run</span>
+    <button data-action="reset"><span class="t">Restart</span><span class="m"></span></button>
+    <button data-action="forward" class="tog" style="--c:var(--mint)"><span class="t">Forward ▶</span><span class="m"></span></button>
+    <button data-action="pause" class="tog" style="--c:var(--butter)"><span class="t">Pause ❚❚</span><span class="m"></span></button>
+    <button data-action="record" id="b_record" class="tog"><span class="t">Record</span><span class="m"></span></button>
+    <div class="timer"><span class="v" id="v_timer">00:00.0</span><span class="u">timer</span></div>
+  </div>
+  <div class="grp"><span class="gl">Ride</span>
+    <button data-action="stopAll" class="tog" style="--c:var(--red)"><span class="t">Stop</span><span class="m"></span></button>
+    <button data-action="dispatchNow"><span class="t">Go</span><span class="m"></span></button>
+    <button data-action="showStops" class="tog" style="--c:var(--peach)"><span class="t">Stops</span><span class="m"></span></button>
+    <button data-action="slower" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_speed">1.00×</span><span class="u">speed</span></div>
+    <button data-action="faster" class="small"><span class="t">+</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Look</span>
+    <button data-action="view" class="tog" style="--c:var(--sky)"><span class="t" id="t_view">View: seat</span><span class="m"></span></button>
+    <button data-action="lookAhead" class="tog" style="--c:var(--sky)"><span class="t">Ahead</span><span class="m"></span></button>
+    <button data-action="lookLeft" class="small"><span class="t">◀</span><span class="m"></span></button>
+    <button data-action="lookRight" class="small"><span class="t">▶</span><span class="m"></span></button>
+    <button data-action="lookUp" class="small"><span class="t">▲</span><span class="m"></span></button>
+    <button data-action="lookDown" class="small"><span class="t">▼</span><span class="m"></span></button>
+    <button data-action="turnLook" class="tog" style="--c:var(--sky)"><span class="t">Turn look</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Light</span>
+    <button data-action="sunDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_sun">100%</span><span class="u">sun</span></div>
+    <button data-action="sunUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="beamsDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_beams">100%</span><span class="u">shafts</span></div>
+    <button data-action="beamsUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="dust" class="tog" style="--c:var(--butter)"><span class="t">Dust</span><span class="m"></span></button>
+    <button data-action="houseDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_house">25%</span><span class="u">house</span></div>
+    <button data-action="houseUp" class="small"><span class="t">+</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Swarm</span>
+    <button data-action="surge" class="tog" style="--c:var(--peach)" title="a surge of locusts past you (W; any MIDI key or pad, as strong as you strike it)"><span class="t">Surge</span><span class="m"></span></button>
+    <button data-action="thickDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="how thick the swarm is round you (J / K)"><span class="v" id="v_thick">+0</span><span class="u">swarm</span></div>
+    <button data-action="thickUp" class="small"><span class="t">+</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Locusts</span>
+    <button data-action="locustsDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="how many locusts fly round you (?locusts= sets the start; up to twice that)"><span class="v" id="v_locusts">24k</span><span class="u">how many</span></div>
+    <button data-action="locustsUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="cloudDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="the far cloud of locusts, the mass beyond the near ones"><span class="v" id="v_cloud">100%</span><span class="u">far cloud</span></div>
+    <button data-action="cloudUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="sizeDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="their size, times life size"><span class="v" id="v_lsize">1.0×</span><span class="u">size</span></div>
+    <button data-action="sizeUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="flightDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="how fast they fly (0 = frozen in the air)"><span class="v" id="v_flight">100%</span><span class="u">flight</span></div>
+    <button data-action="flightUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="shadows" class="tog" style="--c:var(--butter)" title="the locusts' shadows in the shaft of moonlight"><span class="t">Shadows</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Locust look</span>
+    <button data-action="blurDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="motion blur: how many times each locust is drawn over the shutter (off = once; more costs frame rate)"><span class="v" id="v_blur">off</span><span class="u">blur</span></div>
+    <button data-action="blurUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="gainDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="how bright the locusts are"><span class="v" id="v_gain">100%</span><span class="u">bright</span></div>
+    <button data-action="gainUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="wingsDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="how much the wings show (0 = no wings)"><span class="v" id="v_wings">100%</span><span class="u">wings</span></div>
+    <button data-action="wingsUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="dustDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="the specks of dust hanging in the air (U turns them off)"><span class="v" id="v_dust">30%</span><span class="u">dust</span></div>
+    <button data-action="dustUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="closeUp" class="tog" style="--c:var(--butter)" title="the detailed locusts that fly within a few metres of you"><span class="t">Close-ups</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Setup</span>
+    <button data-action="hud" class="tog" style="--c:var(--butter)" title="the text in the corners of the picture (I or H)"><span class="t">Info</span><span class="m"></span></button>
+    <button data-action="sound" class="tog" style="--c:var(--mint)"><span class="t">Sound</span><span class="m"></span></button>
+    <button data-action="resDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val" title="the picture's resolution (lower = faster); the movie is recorded at this size"><span class="v" id="v_res">1080p</span><span class="u" id="v_fps">— fps</span></div>
+    <button data-action="resUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="resAuto" class="tog" style="--c:var(--mint)" title="the resolution follows the frame rate, 540p to 1080p (on at start; Res − / + sets it by hand)"><span class="t">Auto</span><span class="m"></span></button>
+    <button id="b_midi"><span class="t">MIDI</span><span class="m" id="midiChip">off</span></button>
+    <button id="b_help"><span class="t">?</span><span class="m">help</span></button>
+  </div>
+  <div id="copy">© 2026 Michael Wahrman. All rights reserved.</div>
+</div>
+
+<!-- all local: three.js r186 (MIT), mp4-muxer 5.2.1 (MIT), the CT45 MIDI layer -->
+<script src="CT65.B4.Locusts_lib/three.r186.min.js"></script>
+<script src="CT65.B4.Locusts_lib/mp4-muxer.5.2.1.js"></script>
+<script src="CT65.B4.Locusts_lib/ct45.profiles.js"></script>
+<script src="CT65.B4.Locusts_lib/ct45midi.js"></script>
+<script src="CT65.B4.Locusts_midimap.js"></script>
+<script src="CT65.B4.Locusts_sound.js"></script>
+<script src="CT65.B4.Locusts_rec.js"></script>
+<script src="CT65.B4.Locusts_assets.js"></script>
+<script src="CT65.B4.Locusts_assets2.js"></script>
+<script src="CT65.B4.Locusts_assets3.js"></script>
+<script src="CT65.B4.Locusts_plains.js"></script>
+<script src="CT65.B4.Locusts_core.js"></script>
+<script src="CT65.B4.Locusts_cars.js"></script>
+<script src="rooms/locusts.js"></script>
+<script src="CT65.B4.Locusts_ride.js"></script>
+<script src="CT65.B4.Locusts_main.js"></script>
+<script src="CT65.B4.Locusts_midi.js"></script>
+</body>
+</html>

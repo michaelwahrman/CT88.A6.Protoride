@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../protoride.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CT85.A11.Edgerton · evaluation of the objects, and the ride (WebGL)</title>
+<style>
+  :root { --bar: #1b1a19; --line: #34322f; --ink: #e8e4da; --dim: #9a968c; --amber: #e0a84a; --red: #e0483c; --violet: #a98cff; }
+  html, body { margin: 0; height: 100%; background: #070707; overflow: hidden; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  body { display: flex; flex-direction: row; }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: absolute; left: 10px; top: 30px; font: 11px/1.45 ui-monospace, Consolas, monospace; color: rgba(232,228,218,0.7); pointer-events: none; white-space: pre; display: none; }
+  body.info #hud { display: block; }
+  #fpsOn { position: absolute; left: 10px; bottom: 22px; font: 600 15px/1 monospace; color: #fff; background: rgba(0,0,0,0.55); padding: 4px 7px; border-radius: 3px; pointer-events: none; z-index: 5; }   /* item 34: achieved fps on the picture */
+  #copy { position: absolute; left: 10px; bottom: 6px; font-size: 10.5px; color: rgba(232,228,218,0.5); pointer-events: none; }
+  #notice { position: absolute; left: 10px; top: 6px; font-size: 10.5px; color: rgba(232,228,218,0.55); }
+  #soundGate { display: none; position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 8px; border: 1px solid rgba(240,217,160,0.5); background: rgba(25,25,28,0.92); color: #f0d9a0; font-size: 17px; cursor: pointer; z-index: 20; }
+  #soundGate.on { display: block; }
+  #notice a { color: rgba(224,168,74,0.8); }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: 80%; padding: 7px 14px; border-radius: 6px; background: rgba(25,25,28,0.92);
+    border: 1px solid #444; display: none; z-index: 7; }
+  #toast.on { display: block; } #toast a { color: var(--amber); }
+  #recDot { position: absolute; right: 14px; top: 12px; padding: 4px 10px; border-radius: 20px; background: rgba(35,34,43,.8); font-weight: 600; display: none; }
+  body.recording #recDot { display: block; }
+  #recDot i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 6px; animation: blink 1s steps(2) infinite; vertical-align: -1px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #barBtn { position: absolute; right: 10px; bottom: 10px; z-index: 6; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(30,30,32,0.75); color: #eee; font-size: 18px; cursor: pointer; }
+  #bar { flex: 0 0 250px; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; background: var(--bar); border-left: 1px solid var(--line); overflow-y: auto; }
+  body.nobar #bar { display: none; }
+  #bar h2 { font-size: 14px; margin: 0; } #bar .ver { font-weight: 400; color: var(--dim); font-size: 11px; display: block; }
+  #bar .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  #bar button { background: #34333a; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 6px 4px; cursor: pointer; font-size: 12px; }
+  #bar button:hover { background: #45444c; }
+  #bar button.big { font-size: 13px; font-weight: 600; padding: 8px 4px; }
+  #bar button.on { background: #4a3f22; border-color: var(--amber); color: #fff; }
+  #b_over.on { background: #4a2a5a; border-color: var(--violet); }
+  #b_record.on { background: #6a2a30; border-color: var(--red); }
+  #b_record::before { content: "● "; color: var(--red); }
+  #bar label { display: block; } #bar select { float: right; background: #2a2a2e; color: #eee; border: 1px solid #555; max-width: 120px; }
+  #bar .sl input { width: 100%; margin: 2px 0 0; } #bar output { float: right; color: #d8c9a8; }
+  #bar .sec { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  #bar .t { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  #midiSt, #recSt, #fpsSt { font-size: 11.5px; color: #d8c9a8; }
+  #bar a { color: var(--amber); }
+  #help { position: absolute; left: 12px; top: 26px; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto; padding: 12px 18px; z-index: 6;
+    background: rgba(20,20,22,0.95); border: 1px solid #444; border-radius: 8px; display: none; }
+  body.info #help { display: block; }
+  #help h3 { margin: 4px 0 6px; } #help h4 { margin: 12px 0 4px; color: var(--amber); }
+  #help p, #help li { color: #d6d2c8; } #help kbd { font: 11px ui-monospace, Consolas, monospace; background: #45424f; border-radius: 4px; padding: 1px 5px; }
+  #stage #ev { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+  body.eval #stage #ev { display: block; }   /* covers the ride canvas, which keeps the pointer events */
+  body.eval .rideOnly, body:not(.eval) .evalOnly { display: none !important; }
+  #evLabels { position: absolute; inset: 0; pointer-events: none; }
+  #evLabels div { position: absolute; transform: translateX(-50%); font-size: 12px; color: rgba(232,228,218,0.8); white-space: nowrap; text-align: center; }
+  #evCap { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: 70%; text-align: center; font-size: 13px; color: rgba(232,228,218,0.85); pointer-events: none; }
+  #evCap b { font-size: 15px; } #evCap i { color: var(--dim); font-style: normal; font-size: 11.5px; }
+  #evList button { text-align: left; } #evList button.on { background: #4a3f22; border-color: var(--amber); }
+  #help .x { float: right; background: #34343a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="ev"></canvas>
+  <div id="evLabels" class="evalOnly"></div>
+  <div id="evCap" class="evalOnly"></div>
+  <div id="notice">Open questions remain (faster smoke; the flicker and opacity; the skin's churning glow; the label) — <a href="ISSUES.html" target="_blank">see Issues</a></div>
+  <div id="hud"></div>
+  <div id="fpsOn">… fps</div>
+  <div id="copy">© 2026 Michael Wahrman. All rights reserved.</div>
+  <div id="toast"></div>
+  <div id="soundGate">🔊 This has sound: click anywhere in this window (or press a key) to turn it on</div>
+  <div id="recDot"><i></i><span id="recTime">0:00</span></div>
+  <button id="barBtn" title="Show / hide the controls (H)">☰</button>
+  <div id="help">
+    <button class="x" data-a="info">✕</button>
+    <h3>Edgerton</h3>
+    <p>There is one object: a composite of objects 2–10 (from A5) on a fine mesh, made of glowing plasma. <b>Evaluation</b> (the default) shows it alone on a slow turntable, for review.
+    <b>Ride</b> is the ride through the hallway and the room, with the object in the middle of the room. Switch with the Mode buttons or <kbd>M</kbd>.</p>
+    <h4>Evaluation mode</h4>
+    <p>The object's skin glows with churning plasma; the light inside it is very bright and shows through its holes. It takes a moment to build when the page opens.
+    Drag to turn round it, wheel to go nearer or farther. <b>Turntable</b> (<kbd>P</kbd>) stops or starts its slow turn. Double-click resets the view.</p>
+    <h4>Ride mode</h4>
+    <p>You ride a track down CT82's old brick hallway, round its corner and through a door into a tall room. Its windows are very high and dark.
+    In the middle of the room is the object. It stays the same size and spins very fast, so the eye cannot settle on its shape. A blinding white light inside it comes out through its holes into the smoke,
+    and beats slowly, like a heart. The smoke churns.
+    The track runs straight at it, then turns away into a tunnel in the left wall. The tunnel drops, turns a corner and opens into a very dark space; the track curves, drops again,
+    curves, then makes two curves down round it and fades to black.
+    The picture is monochrome film, as in CT82.</p>
+    <h4>The ride</h4>
+    <p><b>Ride</b> stops or starts the car (G); <b>Ride speed</b> sets its pace. On the ride, drag to look around (it drifts back), wheel to zoom.
+    The other cameras look from fixed places (the ride carries on unseen); double-click goes back to the ride. <b>Pause</b> freezes the object and the ride.</p>
+    <h4>Settings</h4>
+    <p><b>Glare</b> sets how much looking straight at the object washes out the picture. <b>Smoke amount</b> sets how thick the smoke is (0 = none). <b>Smoke</b> turns off the window shafts and the object's light in the smoke.</p>
+    <h4>Keys</h4>
+    <p><kbd>M</kbd> mode · in ride mode: <kbd>G</kbd> ride go/stop · <kbd>P</kbd> pause · <kbd>S</kbd> smoke · <kbd>1</kbd>–<kbd>5</kbd> views (1 = ride) · <kbd>R</kbd> reset · <kbd>V</kbd> record video · <kbd>H</kbd> controls · <kbd>I</kbd> this info · <kbd>F</kbd> full screen</p>
+    <h4>Recording</h4>
+    <p>● Record makes an MP4 of the picture at its full size on screen (up to 3840×2160), without sound, at a steady 24 (or 30, 60) frames a second;
+    press again to stop, and it downloads. Chrome or Edge.</p>
+  </div>
+</div>
+<div id="bar">
+  <h2>Edgerton <span class="ver">CT85.A11.Edgerton · WebGL</span></h2>
+  <div class="sec" style="border-top:0;padding-top:0"><span class="t">Mode</span>
+    <div class="grid"><button id="b_eval" data-a="modeEval" title="Review the candidate objects (M)">Evaluation</button><button id="b_rideMode" data-a="modeRide" title="The ride (M)">Ride</button></div>
+  </div>
+  <div class="sec evalOnly"><span class="t">The object</span>
+    <div class="grid"><button id="b_all" data-a="evAll" style="display:none">All</button><button id="b_turn" data-a="evTurn" title="Turntable (P)">Turntable: on</button>
+    <button data-a="evReset" title="Reset the view (double-click)">Reset view</button><button data-a="picture" title="Save a still picture">Save picture</button>
+    <button data-a="info" title="Info and help (I)">Info</button></div>
+    <div id="evList" style="display:flex;flex-direction:column;gap:4px"></div>
+    <a href="CT85.A11.Edgerton.html" target="_blank">What each object is</a>
+  </div>
+  <div class="grid rideOnly">
+    <button class="big" data-a="restart" title="Back to the start (R)">Reset</button>
+    <button class="big" id="b_record" data-a="record" title="Record a video (V)">Record</button>
+    <button data-a="info" title="Info and help (I)">Info</button>
+    <button id="b_halt" data-a="halt" title="Freeze everything (P)">Pause</button>
+    <button id="b_ride" data-a="ride" title="Stop or start the ride (G)">Ride: going</button>
+    
+    <button id="b_smoke" data-a="smoke" title="Smoke: the window shafts and the object's light in the smoke (S)">Smoke: on</button>
+    <button id="b_shadows" data-a="shadows" title="Shadows from the sun and from the object's light">Shadows: on</button>
+  </div>
+  <div class="sec rideOnly"><span class="t">Sound</span>
+    <button id="b_sound" data-a="sound" title="Sound on or off (the track sound shared with CT65/72/75/77/82)">Sound: on</button>
+    <label class="sl">Volume <output id="volO"></output><input type="range" id="vol" min="0" max="1.5" step="0.01"></label>
+  </div>
+  <div class="sec rideOnly"><span class="t">Settings</span>
+    <div id="sliders"></div>
+    <label>Film tone <select id="tone"></select></label>
+  </div>
+  <div class="sec rideOnly"><span class="t">View</span>
+    <label>Camera <select id="view"></select></label>
+  </div>
+  <div class="sec rideOnly"><span class="t">Video</span>
+    <label>Frame rate <select id="fps"><option value="24">24 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+    <div id="fpsSt">Achieved: … fps</div>
+    <div id="recSt"></div>
+    <button data-a="picture" title="Save a still picture">Save picture</button>
+  </div>
+  <div class="sec"><a href="CT85.A11.Edgerton.html" target="_blank">About</a> · <a href="ISSUES.html" target="_blank">Issues</a> · <a href="LICENSES.html" target="_blank">Licences</a></div>
+</div>
+<script src="lib/three.r186.min.js"></script>
+<script src="lib/mp4-muxer.5.2.1.js"></script>
+<script src="CT85.A11.Edgerton_rec.js"></script>
+<script src="CT85.A11.Edgerton_sound.js"></script>
+<script src="CT85.A11.Edgerton_gl.js"></script>
+<script src="CT85.A11.Edgerton_eval.js"></script>
+<script src="CT85.A11.Edgerton_main.js"></script>
+</body>
+</html>

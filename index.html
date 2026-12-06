@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CT88.A6.Protoride</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a0e; color: #e8e3d6; font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
+  #menu { position: absolute; inset: 0; display: flex; }
+  #toc { flex: 1; padding: 6vh 6vw; overflow: auto; }
+  h1 { font-weight: normal; font-size: clamp(22px, 3.2vw, 40px); margin: 0 0 2vh; letter-spacing: 0.02em; }
+  .intro { max-width: 760px; margin: 0 0 1.6vh; font-size: clamp(14px, 1.4vw, 17px); line-height: 1.5; color: #cfc8b8; }
+  ol { list-style: none; padding: 0; margin: 0; max-width: 760px; }
+  li { margin: 0 0 12px; }
+  .seg { display: flex; align-items: baseline; gap: 16px; width: 100%; text-align: left; background: #1a1720; color: inherit; border: 1px solid #3a3342; border-radius: 6px; padding: 14px 18px; font: inherit; font-size: clamp(16px, 1.8vw, 21px); cursor: pointer; }
+  .seg:hover, .seg:focus { background: #2a2333; border-color: #8c7a5a; outline: none; }
+  .seg .n { color: #c9a96b; min-width: 1.4em; }
+  .seg .t { flex: 1; }
+  .seg .src { display: block; font: 12px system-ui, sans-serif; color: #8a8494; margin-top: 3px; }
+  .seg .len { font: 600 14px ui-monospace, Consolas, monospace; color: #c9a96b; white-space: nowrap; }
+  #side { width: 230px; padding: 6vh 18px 14px; background: #121016; border-left: 1px solid #2a2530; display: flex; flex-direction: column; gap: 10px; font: 13px system-ui, sans-serif; }
+  #side button { font: 600 13px system-ui, sans-serif; color: #e8e3d6; background: #241f2b; border: 1px solid #4a4254; border-radius: 4px; padding: 8px 10px; cursor: pointer; text-align: left; }
+  #side button.on { background: #4a3c22; border-color: #c9a96b; }
+  #side .note { color: #9a94a4; font-size: 12px; line-height: 1.4; }
+  #side a { color: #c9a96b; }
+  #sound { color: #fff; background: rgba(120, 20, 20, 0.85); padding: 8px 10px; border-radius: 5px; font-weight: 600; line-height: 1.35; }
+  #disc { color: #ffd9a0; background: rgba(90, 60, 10, 0.6); padding: 8px 10px; border-radius: 5px; line-height: 1.35; }
+  #copy { margin-top: auto; font-size: 10px; color: #8a8a90; text-align: center; }
+  #stage { position: absolute; left: 0; right: 0; top: 0; bottom: 52px; display: none; background: #000; }
+  /* A4 item 21: the same bar under every sequence: back to the index, where you are on the ride (drag to go anywhere), speed */
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; display: none; align-items: center; gap: 14px; padding: 0 14px; box-sizing: border-box; background: #121016; border-top: 1px solid #3a3342; font: 600 14px system-ui, sans-serif; color: #e8e3d6; }
+  body.playing #bar { display: flex; }
+  #bar button { font: 600 14px system-ui, sans-serif; color: #fff; background: #4a3c22; border: 1px solid #c9a96b; border-radius: 5px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  #seek { flex: 1; min-width: 80px; accent-color: #c9a96b; height: 22px; cursor: pointer; }
+  #pos { min-width: 7.5em; font: 600 13px ui-monospace, Consolas, monospace; color: #c9a96b; white-space: nowrap; }
+  #bar select { font: 600 14px system-ui, sans-serif; color: #e8e3d6; background: #241f2b; border: 1px solid #4a4254; border-radius: 4px; padding: 5px 6px; }
+  #stage iframe { width: 100%; height: 100%; border: 0; display: block; }
+  body.playing #stage { display: block; }
+  body.playing #menu { display: none; }
+  @media (max-width: 700px) { #menu { flex-direction: column; } #side { width: auto; border-left: 0; border-top: 1px solid #2a2530; padding-top: 14px; } }
+</style>
+</head>
+<body>
+<div id="menu">
+  <div id="toc">
+    <h1>Sequences from A Prototype Dark Ride</h1>
+    <p class="intro">Each of these sequences were conceived as being one part of a larger project, the classic dark ride. There have been many famous such rides in the history of themed entertainment and there are many variations in this genre.  But certainly, Disney and Universal are famous for some of their projects.</p>
+    <p class="intro">Obviously nothing here is in that league.  You should think of these as finger exercises on the road to making a classic “House of Horrors” attraction.</p>
+    <p class="intro">Everything here would require additional art and technical direction before they could be used in a production environment.  They would all require integration into an appropriate show control system.</p>
+    <p class="intro">You may notice some glitches in the animation depending on the speed of your GPU.</p>
+    <p class="intro">These were written as part of a project about using AI in production and they will all end up in some sort of course or book or something else.</p>
+    <p class="intro">If you have any questions or comments, please contact me at michael.wahrman@gmail.com</p>
+    <p class="intro" style="margin-bottom: 4vh">© 2026 Michael Wahrman</p>
+    <ol id="list"></ol>
+  </div>
+  <div id="side">
+    <div id="sound">🔊 These sequences have sound: click in this browser window to let it play.</div>
+    <button id="b_car" title="The mine car: H = hidden, D = displayed (segments that have a car)">Mine car: H</button>
+    <button id="b_midi" title="Only while this is on may a segment ask the browser for MIDI devices">MIDI: off</button>
+    <div class="note">Pick a sequence; it plays and comes back here when it ends. Under every sequence: <b>◀ Back to index (Q)</b>, a slider to go anywhere on the ride, and the speed (1.0× is normal).</div>
+    <div id="disc">Open issues may affect what you see: <a href="ISSUES.html">issue report</a>.</div>
+    <div class="note"><a href="CT88.A6.Protoride.html">About</a> · <a href="ISSUES.html">Issues</a> · <a href="LICENSES.html">Licences</a></div>
+    <div id="copy">© 2026 Michael Wahrman. All rights reserved.</div>
+  </div>
+</div>
+<div id="stage"></div>
+<div id="bar">
+  <button id="b_back" title="Stop this sequence and go back to the index (or press Q)">◀ Back to index (Q)</button>
+  <input id="seek" type="range" min="0" max="1000" step="1" value="0" title="Where you are on the ride: drag to go anywhere">
+  <span id="pos">0 %</span>
+  <label>Speed <select id="rate" title="How fast the sequence runs (1.0 = normal)">
+    <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1.0× (normal)</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+  </select></label>
+</div>
+<script>
+/* CT88.A6.Protoride — the menu. © 2026 Michael Wahrman. All rights reserved.
+ * Each sequence is its own page (a copy of its project folder, with small CT88 changes) and plays in a frame over this menu.
+ * Running lengths: measured 2026-12-06 by running each sequence once at its default settings (see CT88.A1.Protoride.md). */
+const SEGS = [
+  { title: 'The mine: hall of windows, room of crates, the jails, the bees and the eyes', src: 'CT61.B6.Darkride (first part)', dir: 'CT61.B6.Darkride', len: '≈ 2:00' },
+  { title: 'The singing dolls', src: 'CT87.A5.Dollaudio', dir: 'CT87.A5.Dollaudio', len: '≈ 1:07' },
+  { title: 'The room of locusts', src: 'CT65.B4.Locusts', dir: 'CT65.B4.Locusts', len: '≈ 1:11' },
+  { title: 'The laboratory', src: 'CT82.A12.Laboratory', dir: 'CT82.A12.Laboratory', len: '≈ 0:57' },
+  { title: 'Edgerton', src: 'CT85.A11.Edgerton', dir: 'CT85.A11.Edgerton', len: '≈ 0:53' },
+];
+const PROTORIDE = window.PROTORIDE = { car: false, midi: false, rate: 1, back };
+const $ = (id) => document.getElementById(id);
+SEGS.forEach((s, i) => {
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.className = 'seg';
+  b.innerHTML = `<span class="n">${i + 1}</span><span class="t">${s.title}<span class="src">${s.src}</span></span><span class="len">${s.len}</span>`;
+  b.onclick = () => play(i);
+  li.appendChild(b); $('list').appendChild(li);
+});
+function play(i) {
+  const f = document.createElement('iframe');
+  f.allow = 'autoplay; fullscreen; midi';
+  f.src = SEGS[i].dir + `/index.html?pr=1&car=${PROTORIDE.car ? 1 : 0}&midi=${PROTORIDE.midi ? 1 : 0}`;     // A6: the settings go in the address
+  $('stage').replaceChildren(f);
+  PROTORIDE.rate = 1; $('rate').value = '1'; $('seek').value = 0; $('pos').textContent = '0 %'; cur = SEGS[i];     // each sequence starts at normal speed
+  document.body.classList.add('playing');
+  f.addEventListener('load', () => { try { f.focus(); } catch (e) { /* ignore */ } });
+}
+function back() {
+  if (!document.body.classList.contains('playing')) return;
+  $('stage').replaceChildren();     // the segment's page goes away: its sound stops (each closes its audio on pagehide)
+  document.body.classList.remove('playing');
+}
+function sync() {
+  $('b_car').textContent = 'Mine car: ' + (PROTORIDE.car ? 'D' : 'H'); $('b_car').classList.toggle('on', PROTORIDE.car);
+  $('b_midi').textContent = 'MIDI: ' + (PROTORIDE.midi ? 'on' : 'off'); $('b_midi').classList.toggle('on', PROTORIDE.midi);
+}
+$('b_car').onclick = () => { PROTORIDE.car = !PROTORIDE.car; sync(); };
+$('b_midi').onclick = () => { PROTORIDE.midi = !PROTORIDE.midi; sync(); };
+sync();
+// Items 17–18: a sequence can also ask by message, and Q works here too when the menu page has the keyboard
+// A4 item 21: the bar
+let cur = null, dragging = false;
+/* A6 item 25: the slider and the speed are sent to the sequence as messages, and it sends back where it is (works also where the browser keeps the pages apart) */
+const frameW = () => { const f = document.querySelector('#stage iframe'); return f && f.contentWindow; };
+const send = (m) => { const w = frameW(); if (w) w.postMessage(m, '*'); };
+const refocus = () => { const f = document.querySelector('#stage iframe'); try { if (f) f.focus(); } catch (e) { /* ignore */ } };
+const showPos = (fr) => { $('pos').textContent = `${Math.round(fr * 100)} %` + (cur ? ` of ${cur.len.replace('≈ ', '≈')}` : ''); };
+$('b_back').onclick = back;
+$('seek').addEventListener('pointerdown', () => { dragging = true; });
+$('seek').addEventListener('input', () => { dragging = true; const fr = $('seek').value / 1000; showPos(fr); send({ pr: 'seek', f: fr }); });
+$('seek').addEventListener('change', () => { dragging = false; refocus(); });
+$('seek').addEventListener('pointerup', () => { dragging = false; refocus(); });
+$('rate').addEventListener('change', () => { PROTORIDE.rate = parseFloat($('rate').value) || 1; send({ pr: 'rate', v: PROTORIDE.rate }); refocus(); });
+let lastPos = 0;
+addEventListener('pointerup', () => { dragging = false; });     // (a drag let go of outside the slider does not leave it stuck)
+
+addEventListener('message', (e) => {
+  if (e.source !== frameW()) return;
+  if (e.data === 'protoride:menu') { back(); return; }
+  const d = e.data;
+  if (d && d.pr === 'pos' && document.body.classList.contains('playing') && !dragging) { lastPos = +d.v || 0; $('seek').value = Math.round(lastPos * 1000); showPos(lastPos); }
+});
+addEventListener('keydown', (e) => { if ((e.key === 'q' || e.key === 'Q') && document.body.classList.contains('playing') && e.target.tagName !== 'SELECT') back(); });
+</script>
+</body>
+</html>

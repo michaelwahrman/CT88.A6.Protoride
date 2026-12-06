@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../protoride.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CT61.B6 Darkride</title>
+<style>
+  :root {
+    --bar: #23222b; --bar2: #2d2c37; --ink: #f1eef6; --dim: #a9a4b8; --line: #3d3b49;
+    --rose: #f7b5c9; --peach: #ffd2a8; --butter: #f9eaa0; --mint: #b6ecd0; --sky: #b4d6f7; --lilac: #d5c2f5; --red: #ff6f7d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #1b1a21; color: var(--ink); font: 13px/1.3 "Segoe UI", "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; background: #000; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; cursor: grab; touch-action: none; }
+  #c.drag { cursor: grabbing; }
+
+  /* HUD, help, toasts: page elements over the picture -- never in the movie */
+  #hud { position: absolute; left: 12px; top: 10px; padding: 8px 11px; border-radius: 10px; background: rgba(35, 34, 43, .62); backdrop-filter: blur(4px);
+         font: 12px/1.45 ui-monospace, Consolas, Menlo, monospace; white-space: pre; pointer-events: none; color: #f4f1f8; }
+  #hud b { color: var(--butter); font-weight: 600; }
+  #hint { position: absolute; right: 12px; top: 10px; font-size: 12px; color: rgba(240, 232, 220, .75); text-align: right; pointer-events: none; line-height: 1.5; }
+  body.nohud #hud, body.nohud #hint { display: none; }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: min(760px, 92%); padding: 9px 14px; border-radius: 10px;
+           background: rgba(35, 34, 43, .9); color: var(--ink); font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+  #toast.on { opacity: 1; }
+  #toast a { color: var(--butter); pointer-events: auto; }
+  #recDot { position: absolute; right: 14px; bottom: 12px; padding: 5px 10px; border-radius: 20px; background: rgba(35, 34, 43, .78); color: #fff; font-weight: 600; display: none; }
+  body.recording #recDot { display: block; }
+  #recDot i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 6px; animation: blink 1s steps(2) infinite; vertical-align: -1px; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* the button bar, lower part of the screen (outside the picture) */
+  #bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px 9px; align-items: stretch; justify-content: center; padding: 9px 8px 8px; background: var(--bar); border-top: 1px solid var(--line); }
+  .grp { display: flex; gap: 4px; align-items: stretch; padding: 4px 6px 5px; border-radius: 11px; background: var(--bar2); position: relative; }
+  .grp > .gl { position: absolute; top: -7px; left: 10px; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); background: var(--bar); padding: 0 5px; border-radius: 4px; }
+  button { font: inherit; color: var(--ink); background: #3a3846; border: 1px solid #4a4858; border-radius: 8px; padding: 6px 9px 5px; cursor: pointer; min-width: 40px;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; user-select: none; -webkit-user-select: none; transition: background .12s, border-color .12s, transform .05s; }
+  button:hover { background: #46434f; }
+  button:active, button.hit { transform: translateY(1px); background: #504c5c; }
+  button .t { font-weight: 600; white-space: nowrap; }
+  button .m { font-size: 9.5px; color: var(--dim); white-space: nowrap; min-height: 11px; }
+  button.tog::before { content: ""; width: 26px; height: 4px; border-radius: 3px; background: #55525f; margin-bottom: 2px; }
+  button.tog.on::before { background: var(--c, var(--mint)); box-shadow: 0 0 8px var(--c, var(--mint)); }
+  button.tog.on { border-color: var(--c, var(--mint)); }
+  button.learn { outline: 2px dashed var(--butter); outline-offset: 2px; }
+  .val { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 50px; padding: 0 2px; }
+  .val .v { font: 600 15px/1.1 ui-monospace, Consolas, Menlo, monospace; color: var(--butter); }
+  .val .u { font-size: 9.5px; color: var(--dim); }
+  button.small { min-width: 28px; padding: 4px 5px; }
+  button.small .t { font-size: 15px; line-height: 1; }
+  #b_record.on { --c: var(--red); background: #5a2f39; }
+  #b_record .t::before { content: "● "; color: var(--red); }
+
+  /* panels */
+  .panel { position: absolute; left: 12px; top: 12px; width: min(580px, 46%); max-height: calc(100% - 24px); overflow: auto; padding: 16px 20px;
+           border-radius: 14px; background: rgba(35, 34, 43, .96); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.35); display: none; z-index: 5; }
+  .panel.on { display: block; }
+  .panel h2 { margin: 0 0 8px; font-size: 17px; color: var(--rose); }
+  .panel h3 { margin: 14px 0 4px; font-size: 13px; color: var(--butter); }
+  .panel p, .panel li { color: #dcd7e6; line-height: 1.5; }
+  .panel table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .panel td, .panel th { border-bottom: 1px solid #3d3b49; padding: 3px 6px; text-align: left; }
+  .panel th { color: var(--dim); font-weight: 600; }
+  .panel kbd { font: 11px ui-monospace, Consolas, monospace; background: #45424f; border-radius: 4px; padding: 1px 5px; }
+  .panel .x { position: absolute; right: 12px; top: 10px; min-width: 0; padding: 2px 9px; }
+  .panel .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .panel .row button { flex-direction: row; }
+  .learned { color: var(--butter); }
+  select { font: inherit; color: var(--ink); background: #3a3846; border: 1px solid #4a4858; border-radius: 6px; padding: 3px 5px; }
+  body.nobar #bar { display: none; }
+  /* the one control always on the picture (Harness 6: info and buttons start hidden, so phones see the whole picture) */
+  #b_panels { position: absolute; right: 10px; bottom: 10px; z-index: 6; min-width: 0; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+              background: rgba(35, 34, 43, .45); border-color: rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .8); font-size: 18px; }
+  body.recording #b_panels { bottom: 48px; }
+  /* the ride gauge (A3): how far round the ride you are, always on the picture (F hides it) */
+  #gauge { position: absolute; left: 12px; bottom: 12px; width: min(260px, calc(100% - 80px)); padding: 7px 11px 9px; border-radius: 10px; background: rgba(20, 18, 26, .55);
+           backdrop-filter: blur(3px); pointer-events: none; color: #f4f1f8; z-index: 4; }
+  #gauge .top { display: flex; align-items: baseline; gap: 8px; }
+  #gauge #g_pct { font: 600 22px/1 ui-monospace, Consolas, Menlo, monospace; color: var(--butter); min-width: 52px; }
+  #gauge #g_ft { font: 12px ui-monospace, Consolas, Menlo, monospace; color: #e6e1ee; }
+  #gauge #g_where { display: none; }   /* (B5: no labels on the rooms) */
+  #gauge .track { height: 4px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+  #gauge #g_fill { height: 100%; width: 0; background: var(--peach); }
+  body.nogauge #gauge { display: none; }
+  /* A5: the slider that moves the cars along the track */
+  #gauge #g_seek { display: block; width: 100%; margin: 6px 0 0; pointer-events: auto; accent-color: var(--peach); cursor: pointer; height: 16px; }
+  .timer { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; padding: 0 6px; }
+  .timer .v { font: 600 22px/1.05 ui-monospace, Consolas, Menlo, monospace; color: var(--butter); letter-spacing: .02em; }
+  .timer .u { font-size: 9.5px; color: var(--dim); }
+</style>
+</head>
+<body class="nohud">
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud"></div>
+  <div id="prCopy" style="position:fixed;right:10px;bottom:6px;font:10px system-ui,sans-serif;color:#8a8a90;pointer-events:none;z-index:60">© 2026 Michael Wahrman. All rights reserved.</div>
+  <div id="segFade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50"></div>
+  <div id="fpsOn" style="position:fixed;left:12px;bottom:86px;font:600 15px/1 monospace;color:#fff;background:rgba(0,0,0,0.55);padding:4px 7px;border-radius:3px;pointer-events:none;z-index:60">… fps</div>
+  <div id="hint">drag = look round · wheel = zoom · double-click = look ahead<br>
+    right-click a button = assign a MIDI control · <b>?</b> help · <b>D</b> buttons · <b>I</b> info on / off · ☰ both</div>
+  <div id="toast"></div>
+  <div id="loading" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd2a8;font-size:18px">Building the ride…</div>
+  <div id="gauge"><div class="top"><span id="g_pct">0%</span><span id="g_ft">0 ft</span></div><div id="g_where">boarding</div><div class="track"><div id="g_fill"></div></div><input id="g_seek" type="range" min="0" max="1000" value="0" title="Drag to move the cars along the track (A5)" aria-label="Move along the ride"></div>
+  <div id="recDot"><i></i><span id="recTime">0:00</span></div>
+  <button id="b_panels" title="show / hide the buttons and the info (I)" aria-label="show or hide the controls">☰</button>
+
+  <div class="panel" id="helpPanel">
+    <button class="x" data-close>✕</button>
+    <h2>CT61.B6 · Dark Ride</h2>
+    <p>An old abandoned <b>mine</b>, ridden in a very old <b>mine car</b>. You start first in line in the loading station, a cavern with a plank platform, lamps hanging from the rock, timber holding up the roof and junk left behind; the car just dispatched is rolling into the tunnel. One at
+      a time the cars ahead are dispatched and vanish into the dark. Dust hangs in the air everywhere, and every light flickers a little. Then it is your turn: through rough rock tunnels held up by timber sets, lanterns hung on them and rubble along the walls,
+      and down the <b>window gallery</b>, where grey daylight shoots through six old leaded windows in the rock (cracked panes, a broken one), through the smoke and the dust, across the floor, the track and the
+      cars ahead of you, which stop and go (two stops); rain falls outside and runs down the glass. Then down the <b>incline</b> into the <b>crate store</b>: a big chamber, very dark, piled high with old crates nobody has touched
+      for years, dirt and debris everywhere, the rock wet, puddles on the floor and water dripping from the roof. A tunnel on down into the <b>doll room</b>, where six broken, discarded carolers stand, lean, sit, slump and lie in the dust,
+      the candles they hold guttering and flickering and throwing their shadows up the rock. Then the <b>bee cavern</b>: a vaulted chamber, always dark,
+      lit only by large bare bulbs hanging along its walls at different heights, full of a swarm of honeybees just buzzing around in slow motion, backlit by the lamps (they fly by CT54.A7's milling rules and
+      keep out of the way of the cars; you hear them as you come in). Then out through a timber-framed portal into the <b>locust chamber</b>: a vast dark cavern, rock walls and roof, a floor of dirt and fallen boulders, one cold
+      shaft of daylight coming down from a hole high in the roof, and a mass of locusts in their millions streaming past you through it; close to, each is a brown locust with black markings and translucent wings, blurred as it
+      goes by, and you hear the swarm thicken and thin round you and the ones that pass your head.
+      Round a hairpin and back into the rock, then up the <b>climb</b> and out to the station to queue again. It goes on for ever.</p>
+    <p>The <b>ride gauge</b> at the bottom left shows how far round the ride you are, in per cent and in feet, counted from the dispatch point (<kbd>F</kbd> hides it, <code>?gauge=0</code> starts with it off). Drag its <b>slider</b> to move the cars along the track and get to any room at once: the whole train moves and your car is dispatched.</p>
+    <p>The cars are <b>mine cars</b>, very old: riveted iron tubs rusted through in patches and dented, a rim bent, a spoke or a strap gone, a bench broken, the boards rotten; they rock on their worn wheels and creak. Four flanged wheels, a wooden buffer and a coupler at each end, a plank bench inside, no lap bar. They do not turn; where the ride wants you to see something your head turns that way by itself (with <b>Turn look</b>).</p>
+    <p>The buttons and the info start hidden (so a phone sees the whole picture): the round <b>☰</b> button at the bottom right shows or hides both.</p>
+    <h3>Buttons and keys</h3>
+    <table>
+      <tr><th>Button</th><th>Key</th><th>What it does</th></tr>
+      <tr><td>Reset</td><td><kbd>Backspace</kbd></td><td>every car back where it started: you are first in line in the station</td></tr>
+      <tr><td>Forward ▶ / Pause ❚❚</td><td><kbd>Enter</kbd> / <kbd>P</kbd> (<kbd>Space</kbd> toggles)</td><td>run / freeze the ride and the timer (you can still look round)</td></tr>
+      <tr><td>● Record</td><td><kbd>R</kbd></td><td>movie of the picture with sound, the picture's shape at most 1920×1080; press again to stop — the MP4 downloads</td></tr>
+      <tr><td>Stop all</td><td><kbd>X</kbd></td><td>every car stops where it is (press again: the ride runs)</td></tr>
+      <tr><td>Dispatch</td><td><kbd>N</kbd></td><td>the car at the front of the station goes now</td></tr>
+      <tr><td>Stops</td><td><kbd>S</kbd></td><td>the cars stop at the show scenes (the gallery twice, the crate store, the doll room, the bee cavern, the locust chamber); off: they only stop for each other</td></tr>
+      <tr><td>Speed − / +</td><td><kbd>-</kbd> <kbd>=</kbd></td><td>the speed of the whole ride (knob 1)</td></tr>
+      <tr><td>Every − / +</td><td><kbd>[</kbd> <kbd>]</kbd></td><td>seconds between dispatches at the station (knob 5)</td></tr>
+      <tr><td>View</td><td><kbd>V</kbd></td><td>from your seat / from behind your car</td></tr>
+      <tr><td>Ahead ◀ ▶ ▲ ▼</td><td><kbd>0</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>look ahead / left / right / up / down (or drag the picture)</td></tr>
+      <tr><td>Turn look</td><td><kbd>T</kbd></td><td>you look into the turns, and toward the scenes, by yourself (on at start)</td></tr>
+      <tr><td>Sun − / +</td><td><kbd>1</kbd> <kbd>2</kbd></td><td>the daylight through the leaded windows (and down the shaft in the locust chamber) (knob 2)</td></tr>
+      <tr><td>Shafts − / +</td><td><kbd>3</kbd> <kbd>4</kbd></td><td>how much the shafts of light show in the air (knob 3)</td></tr>
+      <tr><td>Dust</td><td><kbd>U</kbd></td><td>dust hanging in the air everywhere and drifting in the shafts of daylight</td></tr>
+      <tr><td>Glass</td><td><kbd>G</kbd></td><td>the windows in another order (two leaded windows, each either way round)</td></tr>
+      <tr><td>House − / +</td><td><kbd>5</kbd> <kbd>6</kbd></td><td>the work lights: 0 = pitch dark between the scenes (knob 4); always off in the bee cavern and the locust chamber, low in the crate store and the doll room</td></tr>
+      <tr><td>Eyes</td><td><kbd>E</kbd></td><td>(no eyes in B2; kept for the MIDI layout)</td></tr>
+      <tr><td>Sound</td><td><kbd>M</kbd></td><td>wheels, rail joints, the chain on the climb, the old car creaking, rain at the windows, water dripping, an organ drone, the bees, the locusts (on at start: it plays from your first click or key; <code>?sound=0</code> starts silent)</td></tr>
+      <tr><td>Info</td><td><kbd>I</kbd> or <kbd>H</kbd></td><td>show / hide the text in the corners of the picture</td></tr>
+      <tr><td>—</td><td><kbd>D</kbd></td><td>show / hide the buttons</td></tr>
+      <tr><td>—</td><td><kbd>F</kbd></td><td>show / hide the ride gauge (% and feet round the ride)</td></tr>
+      <tr><td>☰</td><td>—</td><td>show / hide the buttons and the info together</td></tr>
+    </table>
+    <h3>MIDI</h3>
+    <p>X-TOUCH MINI: knob 1 = speed, 2 = sun, 3 = shafts, 4 = house lights, 5 = seconds between dispatches, 6 = look left / right, 7 = look up / down,
+      8 = zoom; pushing a knob: Stop all, Glass, Dust, —, Dispatch, Ahead, Ahead, zoom back; fader = speed. Top row = Reset, Forward, Pause, Record,
+      Stop all, Dispatch, View, Ahead; bottom row = Stops, Turn look, Glass, Dust, Eyes, Sound, D (buttons), Info. Launchpad Mini: rows 1–2 = the same
+      16 buttons; rows 3–8 = ladders (column = step): speed, sun, shafts, house lights, look direction, seconds between dispatches.
+      nanoKEY2: see the MIDI panel. Right-click any on-screen button, then press a MIDI control, to assign it.</p>
+    <p>URL options: <code>?speed=1.5</code>, <code>?exposure=1.3</code>, <code>?lights=6</code> (shadowed lights in the pool), <code>?shadow=2048</code>, <code>?cars=12</code>, <code>?fps=30</code>, <code>?w=1920&amp;h=1080</code>, <code>?t=20</code> (start 20 s in), <code>?gauge=0</code>, <code>?bees=2500</code> (how many bees, 0 = none), <code>?beesize=2.5</code> (how much larger than life they are drawn), <code>?beespeed=0.35</code> (the bees' slow motion: 1 = real time), <code>?locusts=24000</code> (winged locusts round you), <code>?locustcloud=1200000</code> (the far cloud of them; fewer if the locust chamber runs slowly), <code>?locustsize=2.2</code> (times life size), <code>?locustblur=3</code> (motion blur: how many moments of the shutter each locust is drawn at; 1 = none, faster), <code>?sunshadow=4096</code> (the shadow map of the shaft of daylight in the locust chamber), <code>?sound=0</code>, <code>?recw=1920&amp;rech=1080</code> (cap the movie size; it is the picture's own size otherwise), <code>?midi=0</code>.</p>
+  </div>
+
+  <div class="panel" id="midiPanel">
+    <button class="x" data-close>✕</button>
+    <h2>MIDI</h2>
+    <p id="midiStatus">—</p>
+    <div id="midiDevices"></div>
+    <p>Right-click any button below the picture, then press the MIDI control you want for it (Esc cancels). Learned controls are kept in this browser
+      and shown in <span class="learned">yellow</span>; the defaults come from <code>CT61.B6.Darkride_midimap.js</code>.</p>
+    <div class="row">
+      <button id="midiConnect"><span class="t">Connect MIDI devices</span></button>
+      <button id="midiForget"><span class="t">Forget learned MIDI</span></button>
+      <label style="align-self:center">Movie frame rate <select id="fpsSel"><option value="60">60 fps</option><option value="30">30 fps</option></select></label>
+    </div>
+  </div>
+</div>
+
+<div id="bar">
+  <div class="grp"><span class="gl">Run</span>
+    <button data-action="reset"><span class="t">Reset</span><span class="m"></span></button>
+    <button data-action="forward" class="tog" style="--c:var(--mint)"><span class="t">Forward ▶</span><span class="m"></span></button>
+    <button data-action="pause" class="tog" style="--c:var(--butter)"><span class="t">Pause ❚❚</span><span class="m"></span></button>
+    <button data-action="record" id="b_record" class="tog"><span class="t">Record</span><span class="m"></span></button>
+    <div class="timer"><span class="v" id="v_timer">00:00.0</span><span class="u">timer</span></div>
+  </div>
+  <div class="grp"><span class="gl">Ride</span>
+    <button data-action="stopAll" class="tog" style="--c:var(--red)"><span class="t">Stop all</span><span class="m"></span></button>
+    <button data-action="dispatchNow"><span class="t">Dispatch</span><span class="m"></span></button>
+    <button data-action="showStops" class="tog" style="--c:var(--peach)"><span class="t">Stops</span><span class="m"></span></button>
+    <button data-action="slower" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_speed">1.00×</span><span class="u">speed</span></div>
+    <button data-action="faster" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="sooner" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_every">16 s</span><span class="u">dispatch every</span></div>
+    <button data-action="later" class="small"><span class="t">+</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Look</span>
+    <button data-action="view" class="tog" style="--c:var(--sky)"><span class="t" id="t_view">View: seat</span><span class="m"></span></button>
+    <button data-action="lookAhead" class="tog" style="--c:var(--sky)"><span class="t">Ahead</span><span class="m"></span></button>
+    <button data-action="lookLeft" class="small"><span class="t">◀</span><span class="m"></span></button>
+    <button data-action="lookRight" class="small"><span class="t">▶</span><span class="m"></span></button>
+    <button data-action="lookUp" class="small"><span class="t">▲</span><span class="m"></span></button>
+    <button data-action="lookDown" class="small"><span class="t">▼</span><span class="m"></span></button>
+    <button data-action="turnLook" class="tog" style="--c:var(--sky)"><span class="t">Turn look</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Light</span>
+    <button data-action="sunDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_sun">100%</span><span class="u">sun</span></div>
+    <button data-action="sunUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="beamsDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_beams">100%</span><span class="u">shafts</span></div>
+    <button data-action="beamsUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="dust" class="tog" style="--c:var(--butter)"><span class="t">Dust</span><span class="m"></span></button>
+    <button data-action="glass" title="the windows in another order (G)"><span class="t">Glass</span><span class="m"></span></button>
+    <button data-action="houseDown" class="small"><span class="t">−</span><span class="m"></span></button>
+    <div class="val"><span class="v" id="v_house">25%</span><span class="u">house</span></div>
+    <button data-action="houseUp" class="small"><span class="t">+</span><span class="m"></span></button>
+    <button data-action="eyes" class="tog" style="--c:var(--lilac)"><span class="t">Eyes</span><span class="m"></span></button>
+  </div>
+  <div class="grp"><span class="gl">Setup</span>
+    <button data-action="hud" class="tog" style="--c:var(--butter)" title="the text in the corners of the picture (I or H)"><span class="t">Info</span><span class="m"></span></button>
+    <button data-action="sound" class="tog" style="--c:var(--mint)"><span class="t">Sound</span><span class="m"></span></button>
+    <button id="b_midi"><span class="t">MIDI</span><span class="m" id="midiChip">off</span></button>
+    <button id="b_help"><span class="t">?</span><span class="m">help</span></button>
+  </div>
+</div>
+
+<!-- all local: three.js r186 (MIT), mp4-muxer 5.2.1 (MIT), the CT45 MIDI layer -->
+<script src="CT61.B6.Darkride_lib/three.r186.min.js"></script>
+<script src="CT61.B6.Darkride_lib/ct68_carolers.js"></script>
+<script src="CT61.B6.Darkride_lib/mp4-muxer.5.2.1.js"></script>
+<script src="CT61.B6.Darkride_lib/ct45.profiles.js"></script>
+<script src="CT61.B6.Darkride_lib/ct45midi.js"></script>
+<script src="CT61.B6.Darkride_midimap.js"></script>
+<script src="CT61.B6.Darkride_sound.js"></script>
+<script src="CT61.B6.Darkride_rec.js"></script>
+<script src="CT61.B6.Darkride_assets.js"></script>
+<script src="CT61.B6.Darkride_assets2.js"></script>
+<script src="CT61.B6.Darkride_assets3.js"></script>
+<script src="CT61.B6.Darkride_bees.js"></script>
+<script src="CT61.B6.Darkride_plains.js"></script>
+<script src="CT61.B6.Darkride_core.js"></script>
+<script src="CT61.B6.Darkride_cars.js"></script>
+<script src="rooms/station.js"></script>
+<script src="rooms/windows.js"></script>
+<script src="rooms/descent.js"></script>
+<script src="rooms/crates.js"></script>
+<script src="rooms/prison.js"></script>
+<script src="rooms/dolls.js"></script>
+<script src="rooms/bees.js"></script>
+<script src="rooms/eyes.js"></script>
+<script src="rooms/locusts.js"></script>
+<script src="rooms/lifthill.js"></script>
+<script src="CT61.B6.Darkride_ride.js"></script>
+<script src="CT61.B6.Darkride_main.js"></script>
+<script src="CT61.B6.Darkride_midi.js"></script>
+</body>
+</html>
